@@ -1,0 +1,4 @@
+.histogram { display: block; width: 100%; height: 7rem; background: #0b0d0f; border: 1px solid var(--line); border-radius: 0.25rem; }
+.histogram rect { fill: #d8dee5; }
+.histogram .edge { fill: var(--warn); }
+.axis { display: flex; justify-content: space-between; }
