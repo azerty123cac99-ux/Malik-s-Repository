@@ -1,0 +1,12 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Must match the project name in the Cloudflare dashboard.
+  "name": "camera-lab",
+  // Newest date that the installed wrangler (4.177.0) supports.
+  "compatibility_date": "2026-12-17",
+  "workers_dev": true,
+  // No usage data from the wrangler tool to Cloudflare.
+  "send_metrics": false,
+  // Static files only. There is no "main", so no server code runs.
+  "assets": { "directory": "./dist" }
+}
