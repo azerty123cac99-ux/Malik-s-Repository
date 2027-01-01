@@ -22,7 +22,7 @@ function luma(r: number, g: number, b: number): number {
 export function analyzeRgba(data: Uint8ClampedArray, width: number, height: number, config: ExposureConfig): ExposureStats {
   const pixels = width * height
   if (pixels <= 0 || data.length !== pixels * 4) throw new RangeError('Pixel data does not match the image size')
-  const histogram = new Array<number>(config.histogramBins).fill(0)
+  const histogram = Array.from({ length: config.histogramBins }, () => 0)
   let sum = 0
   let black = 0
   let white = 0
