@@ -34,6 +34,31 @@ There is no router, no state library, no chart library, no PWA plugin and no CSS
 - Results are saved separately for Safari and for the Home Screen app.
 - Two layers keep private data out of the report. Modules do not store it, and `src/diagnostics/redact.ts` removes forbidden keys, IDs, data URLs and nested data before each save and before each report.
 
+## Camera
+
+- The last start or stop wins. A late stream from an older call is stopped at once, so only one camera track can be live.
+- "Camera opens" passes only after a real video frame arrives (limit: 8 seconds).
+- A selected camera is requested as an ideal `deviceId` without `facingMode`, because the two can conflict. IDs stay in memory.
+- Cold launch passes after 10 launches with no failure. The number is `COLD_LAUNCH_TARGET` in `src/camera/coldLaunch.ts`.
+- The background test fails if the camera does not continue by itself, also if a restart then works.
+
+## Capture and export
+
+- Method A asks for the maximum size, and also runs with no size, because WebKit can select a small size by default. It fails if the preview stops after the photo.
+- Method C never guesses a cancel. Its capture time is "Not measured", because it would include the time that the owner needs.
+- At most 6 photos stay in memory. The original file is never changed. A mirrored photo is a second, re-encoded file.
+- "Pass" for a photo quality scene means that the scene is complete and rated, not that the quality is good.
+
+## Offline and privacy
+
+- The service worker is hand-written. The build makes the file list with SHA-256 values. The version is a hash of all files and of the header rules.
+- The page shows "Offline ready" only after it reads every file back from the cache and the SHA-256 matches.
+- A new version waits until the owner presses the update button, or until the app is fully closed and opened again. The button does not work during a test or while the camera is live.
+- The CSP is the starting policy from the project, without changes. The WASM needs `'wasm-unsafe-eval'`. No external origin is allowed.
+- MediaPipe tries to send a log to `odml.pa.googleapis.com`. The CSP blocks it. The app counts CSP events and, separately, calls to other origins, because a browser can omit the event in a worker.
+- `robots.txt` allows crawling on purpose, because a crawler must read the page headers to see `noindex`.
+- The compatibility date is the newest date that the installed Wrangler supports.
+
 ## Exposure analysis
 
 - It is arithmetic on a copy of the frame, 160 px wide, about 3 times per second, in its own worker. It is not AI.

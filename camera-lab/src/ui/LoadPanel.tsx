@@ -99,10 +99,11 @@ export function LoadPanel() {
           medianMs: result.total?.medianMs ?? null,
           p95Ms: result.total?.p95Ms ?? null,
           dropped: result.total?.dropped ?? null,
+          notes: [...d.notes, ...exposureService.getSnapshot().notes].join(' ') || null,
           slowdownPercent: slowdownPercent(result.periods),
           periods: periodRows(result.periods),
         },
-        errors: [...d.notes, ...exposureService.getSnapshot().notes],
+        errors: [],
       })
       setMessage(
         result.valid
