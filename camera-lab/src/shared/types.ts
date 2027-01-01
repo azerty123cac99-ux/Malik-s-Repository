@@ -2,6 +2,7 @@
  * Shared contracts between the modules. Plain data only: no DOM logic, no React.
  * Changing this file affects every module.
  */
+import type { DetectionDelegate, DetectionFrameResult, DetectionHost, DetectionModelId } from './detectionData'
 
 // ---------- Run context ----------
 
@@ -133,48 +134,9 @@ export interface CaptureResult {
   blob: Blob | null
 }
 
-// ---------- Detection: plain typed data, no composition logic ----------
+// ---------- Detection ----------
 
-export type DetectionModelId = 'face' | 'pose' | 'object'
-export type DetectionDelegate = 'GPU' | 'CPU'
-export type DetectionHost = 'worker' | 'main-thread'
-
-/** Normalised 0..1 in the upright, non-mirrored video frame. */
-export interface NormalizedPoint {
-  x: number
-  y: number
-  z: number
-  /** 0..1 if the model gives it, else null. */
-  visibility: number | null
-}
-
-/** Normalised 0..1 in the upright, non-mirrored video frame. */
-export interface NormalizedBox {
-  x: number
-  y: number
-  width: number
-  height: number
-}
-
-export interface DetectedObject {
-  label: string
-  score: number
-  box: NormalizedBox
-}
-
-interface DetectionBase {
-  /** Size of the frame that the model received. */
-  frameWidth: number
-  frameHeight: number
-  /** Time of the frame, from performance.now() on the page. */
-  timestampMs: number
-  inferenceMs: number
-}
-
-export type DetectionFrameResult =
-  | (DetectionBase & { model: 'face'; faces: NormalizedPoint[][] })
-  | (DetectionBase & { model: 'pose'; poses: NormalizedPoint[][] })
-  | (DetectionBase & { model: 'object'; objects: DetectedObject[] })
+export type * from './detectionData'
 
 export type DetectionStatus = 'idle' | 'loading' | 'ready' | 'running' | 'error'
 

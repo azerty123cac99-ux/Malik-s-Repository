@@ -1,0 +1,4 @@
+{
+  "plugins": ["react", "typescript", "unicorn", "oxc"],
+  "rules": { "react/only-export-components": "off", "react/rules-of-hooks": "error", "react/exhaustive-deps": "error" }
+}

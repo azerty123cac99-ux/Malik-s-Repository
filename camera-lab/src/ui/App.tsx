@@ -6,19 +6,29 @@ import { CapturePanel } from './CapturePanel'
 import { DetectionPanel } from './DetectionPanel'
 import { EnvironmentPanel } from './EnvironmentPanel'
 import { ExportPanel } from './ExportPanel'
+import { ExposurePanel } from './ExposurePanel'
+import { FacePosePanel } from './FacePosePanel'
+import { LoadPanel } from './LoadPanel'
 import { OfflinePanel } from './OfflinePanel'
 import { OrientationPanel } from './OrientationPanel'
+import { QualityPanel } from './QualityPanel'
 import { ReportPanel } from './ReportPanel'
+import { SensorsPanel } from './SensorsPanel'
 
 const PANELS: ReadonlyArray<{ title: string; body: ReactNode }> = [
   { title: '1. Environment', body: <EnvironmentPanel /> },
-  { title: '2. Camera', body: <CameraPanel /> },
-  { title: '3. Orientation and mirror', body: <OrientationPanel /> },
-  { title: '4. Capture comparison', body: <CapturePanel /> },
+  { title: '2. Camera reliability', body: <CameraPanel /> },
+  { title: '3. Capture comparison', body: <CapturePanel /> },
+  { title: '4. Photo quality, five scenes', body: <QualityPanel /> },
   { title: '5. Export', body: <ExportPanel /> },
-  { title: '6. On-device detection', body: <DetectionPanel /> },
-  { title: '7. Offline and privacy', body: <OfflinePanel /> },
-  { title: '8. Report', body: <ReportPanel /> },
+  { title: '6. Exposure and camera controls', body: <ExposurePanel /> },
+  { title: '7. Object detection', body: <DetectionPanel /> },
+  { title: '8. Orientation sensors', body: <SensorsPanel /> },
+  { title: '9. Main workload, 5 minutes', body: <LoadPanel /> },
+  { title: '10. Image orientation, front camera', body: <OrientationPanel /> },
+  { title: '11. Offline and privacy', body: <OfflinePanel /> },
+  { title: '12. Face and pose (optional)', body: <FacePosePanel /> },
+  { title: '13. Report', body: <ReportPanel /> },
 ]
 
 /**

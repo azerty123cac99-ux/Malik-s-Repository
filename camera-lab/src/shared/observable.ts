@@ -18,7 +18,7 @@ export class Observable<T> {
 
   set(next: T): void {
     this.value = next
-    for (const listener of [...this.listeners]) listener()
+    for (const listener of Array.from(this.listeners)) listener()
   }
 
   update(patch: Partial<T>): void {
