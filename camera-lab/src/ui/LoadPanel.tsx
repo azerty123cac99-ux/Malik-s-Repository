@@ -3,9 +3,9 @@ import { cameraService } from '../camera/cameraService'
 import { detectionService } from '../detection/detectionService'
 import { periodRows, referenceText, slowdownPercent, type PeriodStats } from '../detection/periods'
 import { runTimedTest } from '../detection/runTimedTest'
-import type { TimedProgress } from '../detection/timedTest'
+import { timedTestStatus, type TimedProgress } from '../detection/timedTest'
 import { round } from '../diagnostics/stats'
-import { beginBusy, recordTest } from '../diagnostics/store'
+import { beginBusy, recordTest, useLab } from '../diagnostics/store'
 import { exposureService } from '../exposure/exposureService'
 import { sensorService } from '../sensors/sensorService'
 import { exactError } from '../shared/errors'
@@ -26,6 +26,7 @@ export function LoadPanel() {
   const [stage, setStage] = useState<string | null>(null)
   const abort = useRef<AbortController | null>(null)
   const running = stage !== null
+  const busy = useLab().busy.length > 0
 
   async function run() {
     // First, without any wait before it: iOS shows the sensor question only directly after a tap.
@@ -86,7 +87,7 @@ export function LoadPanel() {
       setPeriods(result.periods)
       const d = detectionService.getSnapshot()
       recordTest('load-5min', {
-        status: result.valid ? 'pass' : 'not-tested',
+        status: timedTestStatus(result),
         measurements: {
           valid: result.valid,
           invalidReason: result.invalidReason,
@@ -103,12 +104,12 @@ export function LoadPanel() {
           slowdownPercent: slowdownPercent(result.periods),
           periods: periodRows(result.periods),
         },
-        errors: [],
+        errors: result.invalidReason === null ? [] : [result.invalidReason],
       })
       setMessage(
         result.valid
           ? { kind: 'info', text: `Finished. Detection is ${referenceText(result.total?.perSecond ?? null)}.` }
-          : { kind: 'error', text: `This test is not valid: ${result.invalidReason}` },
+          : { kind: 'error', text: result.fault ? `The test failed: ${result.invalidReason}` : `This test is not valid: ${result.invalidReason}` },
       )
     } catch (error) {
       const exact = exactError(error)
@@ -117,7 +118,9 @@ export function LoadPanel() {
       setMessage({ kind: 'error', text: exact })
     } finally {
       for (const off of offs) off()
-      detectionService.pause()
+      // After a worker crash, a fallback can still be loading. It must not start again by itself.
+      if (detectionService.getSnapshot().status === 'loading') void detectionService.close()
+      else detectionService.pause()
       exposureService.stop()
       setStage(null)
       abort.current = null
@@ -149,7 +152,7 @@ export function LoadPanel() {
             Cancel
           </Button>
         ) : (
-          <Button variant="primary" onClick={() => void run()}>
+          <Button variant="primary" disabled={busy} onClick={() => void run()}>
             Start 5-minute test
           </Button>
         )}

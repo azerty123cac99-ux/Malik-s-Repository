@@ -8,7 +8,7 @@ import type { CameraFacing, CaptureResult, StreamProfileId } from '../shared/typ
 import { methodState, type CaptureFeatures } from './fallback'
 import { storeCapture } from './captureStore'
 import { fileInputSupported, openNativeCamera } from './nativeCamera'
-import { errorsOf, newResult, resultKey, statusOf, toRow } from './result'
+import { newResult, oldResultRows, resultKey, ROW_PREFIX, summaryOfRows, toRow } from './result'
 import { captureTakePhoto, readPhotoCapabilities, takePhotoFeatures, type PhotoCapabilityResult } from './takePhoto'
 import { captureVideoFrame } from './videoFrame'
 
@@ -36,10 +36,10 @@ const notLive = (method: 'A-takePhoto' | 'B-video-frame', reason: string): Captu
 
 export const ratingQuestion = (r: CaptureResult) => `Quality: ${resultKey(r)}`
 
-function accept(result: CaptureResult): void {
+async function accept(result: CaptureResult): Promise<void> {
   if (result.outcome !== 'ok') return
   storeCapture(result)
-  emitCapture(result)
+  await emitCapture(result)
 }
 
 export interface RunAResult {
@@ -58,7 +58,7 @@ export async function runMethodA(variants: ReadonlyArray<'max-size' | 'no-size'>
   for (const variant of variants) {
     let result = await captureTakePhoto(s.track, variant, s.facing, s.profile, photo, emitCaptureStart)
     if (result.outcome !== 'unsupported') result = { ...result, previewAliveAfter: await previewIsAlive(s.video, s.track) }
-    accept(result)
+    await accept(result)
     results.push(result)
   }
   return { results, photo }
@@ -70,15 +70,19 @@ export async function runMethodB(): Promise<CaptureResult> {
   if (typeof s === 'string') return notLive('B-video-frame', s)
   const captured = await captureVideoFrame(s.video, s.facing, s.profile, emitCaptureStart)
   const result = { ...captured, previewAliveAfter: await previewIsAlive(s.video, s.track) }
-  accept(result)
+  await accept(result)
   return result
 }
 
 /** Method C. Call it directly from the tap. Does not write to a test. */
 export function runMethodC(facing: CameraFacing, done: (result: CaptureResult) => void, noFileYet: () => void): void {
-  openNativeCamera(facing, () => void cameraService.stop(), {
+  const stopStream = () => {
+    emitCaptureStart()
+    void cameraService.stop()
+  }
+  openNativeCamera(facing, stopStream, {
     onFile: (result) => {
-      accept(result)
+      void accept(result)
       done(result)
     },
     onCancel: done,
@@ -88,20 +92,19 @@ export function runMethodC(facing: CameraFacing, done: (result: CaptureResult) =
 
 /** Writes numbers to the test of the method. Each variant and camera has its own rows. */
 export function recordCaptures(id: TestId, results: readonly CaptureResult[], photo: PhotoCapabilityResult | null = null): void {
-  const status = statusOf(results)
-  if (status === null) return
+  // A cancel gives no new information.
+  if (results.every((r) => r.outcome === 'cancelled')) return
   const lab = getLabState()
   const old = lab.results[lab.context][id]
   const answers: Record<string, string> = {}
-  const rows: Record<string, ReturnType<typeof toRow>[]> = {}
+  const rows = oldResultRows(old?.measurements ?? {}, results)
   for (const r of results) {
-    rows[`Result: ${resultKey(r)}`] = [toRow(r)]
+    if (r.outcome !== 'cancelled') rows[`${ROW_PREFIX}${resultKey(r)}`] = [toRow(r)]
     // The old rating belongs to the old photo.
     if (old?.answers[ratingQuestion(r)]) answers[ratingQuestion(r)] = 'Not rated'
   }
   recordTest(id, {
-    status,
-    errors: errorsOf(results),
+    ...summaryOfRows(rows),
     answers,
     measurements: {
       ...rows,

@@ -26,6 +26,9 @@ export interface StillResult {
   smoothB: Noise
 }
 
+/** The owner moved the phone. The test must be repeated, but nothing is broken. */
+export class RepeatTest extends Error {}
+
 type PermissionCapable = { requestPermission?: () => Promise<PermissionState> }
 const LEVEL_KEY = 'camera-lab.level.v1'
 
@@ -126,7 +129,7 @@ class SensorService extends Observable<SensorSnapshot> {
     const first = samples[0]
     const last = samples.at(-1)
     if (!first || !last || samples.length < 10) throw new Error(`Only ${samples.length} sensor events in ${C.stillTestMs / 1000} s`)
-    if (samples.some((s) => s.posture !== first.posture)) throw new Error('The phone changed its position. Hold it still and try again')
+    if (samples.some((s) => s.posture !== first.posture)) throw new RepeatTest('The phone changed its position. Hold it still and try again')
     return {
       posture: first.posture,
       samples: samples.length,

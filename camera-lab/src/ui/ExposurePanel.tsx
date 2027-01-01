@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { cameraService } from '../camera/cameraService'
 import { round } from '../diagnostics/stats'
-import { beginBusy, recordTest, useTest } from '../diagnostics/store'
+import { beginBusy, recordTest, useLab, useTest } from '../diagnostics/store'
 import { EXPOSURE_CONFIG as C } from '../exposure/config'
 import { planControls, readBackMatches, type ControlPlan } from '../exposure/controls'
 import { exposureService } from '../exposure/exposureService'
@@ -48,6 +48,7 @@ function LiveAnalysis() {
   const camera = useCamera()
   const s = useSnapshot(exposureService)
   const live = camera.status === 'live'
+  const busy = useLab().busy.length > 0
   return (
     <Step n="6.1" title="Live image analysis">
       <TestLine id="exposure-live" />
@@ -57,9 +58,9 @@ function LiveAnalysis() {
       </p>
       <Actions>
         {s.running ? (
-          <Button onClick={() => exposureService.stop()}>Stop analysis</Button>
+          <Button disabled={busy} onClick={() => exposureService.stop()}>Stop analysis</Button>
         ) : (
-          <Button variant="primary" disabled={!live} onClick={() => exposureService.start(() => cameraService.getVideo())}>
+          <Button variant="primary" disabled={!live || busy} onClick={() => exposureService.start(() => cameraService.getVideo())}>
             Start analysis
           </Button>
         )}
@@ -124,7 +125,7 @@ function PhotoComparison() {
       <TestLine id="exposure-photo" />
       <p className="muted">
         Each capture in parts 3 and 4 is analysed automatically, on a small copy. "Change" is photo minus live frame. For method C, the live frame is the last one before the
-        iPhone camera opened. Keep the live analysis on and do not move the phone.
+        iPhone camera opened, so start the camera first. Do not move the phone.
       </p>
       {error && <Note kind="error">{error}</Note>}
       {rows.length === 0 ? (
@@ -190,6 +191,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 function CameraControls() {
   const camera = useCamera()
   const [running, setRunning] = useState(false)
+  const busy = useLab().busy.length > 0
   const [outcomes, setOutcomes] = useState<ControlOutcome[]>([])
   const [message, setMessage] = useState<string | null>(null)
 
@@ -277,7 +279,7 @@ function CameraControls() {
         can turn on for a moment.
       </p>
       <Actions>
-        <Button variant="primary" disabled={camera.status !== 'live' || running} onClick={() => void run()}>
+        <Button variant="primary" disabled={camera.status !== 'live' || busy} onClick={() => void run()}>
           {running ? 'Testing...' : 'Test camera controls'}
         </Button>
       </Actions>

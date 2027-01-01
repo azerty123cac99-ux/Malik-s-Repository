@@ -3,7 +3,7 @@ import { exactError } from '../shared/errors'
 import type { ExternalWatchEvent } from '../shared/externalWatch'
 import { CLOSE_TIMEOUT_MS, DETECT_TIMEOUT_MS, MODEL_LOAD_TIMEOUT_MS, WORKER_START_TIMEOUT_MS } from './config'
 import { closeFrame, HostFailure, type FromWorker, type ModelHost, type ToWorker } from './protocol'
-import { withVisibleTimeout } from './visibleTimeout'
+import { withVisibleTimeout } from '../shared/visibleTimeout'
 
 function countExternal(event: ExternalWatchEvent): void {
   const now = connections.getSnapshot()

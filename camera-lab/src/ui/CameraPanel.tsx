@@ -42,7 +42,7 @@ function OpenStep() {
         rows={[
           ['Requested size', sizeText(requested?.width, requested?.height)],
           ['Video size', sizeText(info?.videoWidth, info?.videoHeight)],
-          ['Time to first frame', camera.startMs === null ? null : `${camera.startMs} ms`],
+          ['Time to first frame (with the permission question, if shown)', camera.startMs === null ? null : `${camera.startMs} ms`],
           ['Track state', info ? `${info.readyState}${info.muted ? ', muted' : ''}` : null],
           ['Frame rate', info?.settings.frameRate],
           ['Facing mode', info?.settings.facingMode],
@@ -116,8 +116,11 @@ function CyclesStep() {
     }
     document.addEventListener('visibilitychange', onHide)
     try {
-      const done = await runBusy('camera-cycles', () =>
-        runCycles({
+      const done = await runBusy('camera-cycles', async () => {
+        // Not measured: a permission question must not count as a slow or failed cycle.
+        await cameraService.start({ facing: 'rear', profile })
+        await cameraService.stop()
+        return runCycles({
           count: CYCLES,
           timeoutMs: 12_000,
           start: () => cameraService.start({ facing: 'rear', profile }),
@@ -125,8 +128,8 @@ function CyclesStep() {
           pause: () => new Promise((r) => setTimeout(r, 300)),
           cancelled: () => cancel.current,
           onResult: (r) => setResults((old) => [...old, r]),
-        }),
-      )
+        })
+      })
       const times = done.flatMap((r) => (r.startMs === null ? [] : [r.startMs]))
       const good = done.filter((r) => r.ok).length
       const complete = done.length === CYCLES
@@ -148,7 +151,7 @@ function CyclesStep() {
   const times = results.flatMap((r) => (r.startMs === null ? [] : [r.startMs]))
   return (
     <Step n="2.2" title="10 stop/start cycles">
-      <p>The app opens and closes the rear camera {CYCLES} times. Keep the app open.</p>
+      <p>The app opens and closes the rear camera {CYCLES} times. It opens once before that, and this start is not measured. Keep the app open.</p>
       <Actions>
         <Button variant="primary" disabled={busy} onClick={() => void run()}>
           Start 10 cycles

@@ -112,11 +112,16 @@ export function setOwnerInfo(owner: Partial<OwnerInfo>): void {
   save({ ...current, owner: { ...current.owner, ...owner } })
 }
 
-/** Keeps the cold-launch counter: it needs many launches, and it has its own undo button. */
+/**
+ * Keeps three records. The cold-launch counter needs many launches and has its own undo button.
+ * The environment and the offline check are measured only when the app opens.
+ */
 export function clearContextResults(): void {
   const current = getLabState()
-  const cold = current.results[current.context]['cold-launch']
-  save({ ...current, results: { ...current.results, [current.context]: cold ? { 'cold-launch': cold } : {} } })
+  const old = current.results[current.context]
+  const kept: ContextResults = {}
+  for (const id of ['environment', 'cold-launch', 'offline-ready'] as const) if (old[id]) kept[id] = old[id]
+  save({ ...current, results: { ...current.results, [current.context]: kept } })
 }
 
 /** Marks a test as running. Call the returned function when it ends. */

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { Observable } from '../shared/observable'
 import type { CameraSnapshot, DetectionSnapshot } from '../shared/types'
 import type { TimedSample } from './detectionService'
-import { runTimedTestWith, type TimedTestOptions } from './timedTest'
+import { runTimedTestWith, timedTestStatus, type TimedTestOptions } from './timedTest'
 
 function setup(options: Partial<TimedTestOptions> = {}) {
   let time = 0
@@ -59,18 +59,30 @@ describe('runTimedTest', () => {
   })
 
   it.each([
-    ['The page was hidden', (t: ReturnType<typeof setup>) => t.hide()],
-    ['The camera stopped (ended)', (t: ReturnType<typeof setup>) => t.camera.update({ status: 'ended' })],
-    ['The detection failed: lost', (t: ReturnType<typeof setup>) => t.detection.update({ status: 'error', error: 'lost' })],
-    ['The model or the processor changed', (t: ReturnType<typeof setup>) => t.detection.update({ host: 'main-thread' })],
-  ])('is invalid: %s', async (reason, act) => {
+    ['The page was hidden', (t: ReturnType<typeof setup>) => t.hide(), false],
+    ['The camera stopped (idle)', (t: ReturnType<typeof setup>) => t.camera.update({ status: 'idle' }), false],
+    ['The camera stopped (ended)', (t: ReturnType<typeof setup>) => t.camera.update({ status: 'ended' }), true],
+    ['The detection failed: lost', (t: ReturnType<typeof setup>) => t.detection.update({ status: 'error', error: 'lost' }), true],
+    ['The detection stopped and had to load again', (t: ReturnType<typeof setup>) => t.detection.update({ status: 'loading' }), true],
+    ['The model or the processor changed', (t: ReturnType<typeof setup>) => t.detection.update({ host: 'main-thread' }), true],
+  ])('is invalid: %s', async (reason, act, fault) => {
     const t = setup()
-    t.play(3000)
+    t.play(2600)
     act(t)
-    t.play(100, false)
+    t.play(1200, false)
     const r = await t.result
-    expect(r).toMatchObject({ valid: false, invalidReason: reason })
-    expect(r.periods).toHaveLength(1)
+    expect(r).toMatchObject({ valid: false, invalidReason: reason, fault })
+    expect(timedTestStatus(r)).toBe(fault ? 'fail' : 'not-tested')
+  })
+
+  it('does not call it a camera fault if the page is hidden a moment later', async () => {
+    const t = setup()
+    t.play(2600)
+    t.camera.update({ status: 'muted' })
+    t.play(300, false)
+    t.hide()
+    t.play(100, false)
+    expect(await t.result).toMatchObject({ valid: false, invalidReason: 'The page was hidden', fault: false })
   })
 
   it('is invalid without results, after a cancel and after an extra fault', async () => {

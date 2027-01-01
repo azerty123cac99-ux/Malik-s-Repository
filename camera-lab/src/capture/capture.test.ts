@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { methodState, nextMethod, type CaptureFeatures } from './fallback'
 import { canvasSizes } from './mirror'
-import { errorsOf, megapixels, newResult, statusOf, toRow } from './result'
+import type { CaptureResult } from '../shared/types'
+import { megapixels, newResult, oldResultRows, resultKey, ROW_PREFIX, summaryOfRows, toRow } from './result'
 import { keepLatest } from './captureStore'
 import { withTimeout } from './timeout'
 import { clampView, layoutImage, panView, zoomAt } from './zoom'
@@ -28,16 +29,26 @@ describe('capture fallback', () => {
 
 describe('capture results', () => {
   const make = (patch: object) => ({ ...newResult('A-takePhoto', 'rear', 'high'), ...patch })
-  it('makes a status from real results only', () => {
-    expect(statusOf([make({ outcome: 'cancelled' })])).toBeNull()
-    expect(statusOf([make({ outcome: 'ok' }), make({ outcome: 'unsupported' })])).toBe('pass')
-    expect(statusOf([make({ outcome: 'unsupported' })])).toBe('unsupported')
-    expect(statusOf([make({ outcome: 'ok' }), make({ outcome: 'error' })])).toBe('fail')
+  const rows = (...results: CaptureResult[]) => Object.fromEntries(results.map((r) => [`${ROW_PREFIX}${resultKey(r)}`, [toRow(r)]]))
+  const ok = make({ outcome: 'ok', variant: 'max-size' })
+  it('makes a status from all rows', () => {
+    expect(summaryOfRows(rows(ok, make({ outcome: 'unsupported', variant: 'no-size' }))).status).toBe('pass')
+    expect(summaryOfRows(rows(make({ outcome: 'unsupported' }))).status).toBe('unsupported')
   })
   it('a dead preview after the capture is a failure with a text', () => {
-    const r = [make({ outcome: 'ok', previewAliveAfter: false })]
-    expect(statusOf(r)).toBe('fail')
-    expect(errorsOf(r)[0]).toContain('preview stopped')
+    const summary = summaryOfRows(rows(make({ outcome: 'ok', previewAliveAfter: false })))
+    expect(summary.status).toBe('fail')
+    expect(summary.errors[0]).toContain('preview stopped')
+  })
+  it('a good front photo does not hide a rear failure, but the same combination does replace it', () => {
+    const bad = make({ outcome: 'error', error: 'NotReadableError', variant: 'max-size' })
+    const front = make({ outcome: 'ok', variant: 'max-size', facing: 'front' })
+    expect(summaryOfRows({ ...oldResultRows(rows(bad), [front]), ...rows(front) })).toMatchObject({ status: 'fail', errors: ['A-takePhoto max-size rear high: NotReadableError'] })
+    expect(summaryOfRows({ ...oldResultRows(rows(bad, front), [ok]), ...rows(ok) }).status).toBe('pass')
+  })
+  it('a "camera is not live" row goes away after a real result', () => {
+    const notLive = make({ outcome: 'error', error: 'The camera is not live' })
+    expect(summaryOfRows({ ...oldResultRows(rows(notLive), [ok]), ...rows(ok) })).toEqual({ status: 'pass', errors: [] })
   })
   it('the row has no photo', () => {
     const row = toRow(make({ blob: new Blob(['x']), decodedWidth: 4032, decodedHeight: 3024 }))

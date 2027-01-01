@@ -1,3 +1,4 @@
+import { withVisibleTimeout } from '../shared/visibleTimeout'
 import { exactError } from '../shared/errors'
 import { Observable } from '../shared/observable'
 import { analysisSize, analyzeRgba, clippedMask, type ExposureStats } from './analyze'
@@ -120,7 +121,11 @@ class ExposureService extends Observable<ExposureSnapshot> {
       let result: { stats: ExposureStats; mask: Uint8ClampedArray<ArrayBuffer> | null; ms: number } | null = null
       if (this.worker) {
         try {
-          result = await this.inWorker(this.worker, video, wantMask)
+          result = await withVisibleTimeout(
+            this.inWorker(this.worker, video, wantMask),
+            C.workerTimeoutMs,
+            () => new Error('The exposure worker did not answer in time'),
+          )
         } catch (error) {
           if (run !== this.run) return
           this.worker.terminate()
@@ -155,14 +160,9 @@ class ExposureService extends Observable<ExposureSnapshot> {
     const id = ++this.nextId
     return new Promise<{ stats: ExposureStats; mask: Uint8ClampedArray<ArrayBuffer> | null; ms: number }>((resolve, reject) => {
       const done = () => {
-        clearTimeout(timeout)
         worker.removeEventListener('message', onMessage)
         worker.removeEventListener('error', onError)
       }
-      const timeout = setTimeout(() => {
-        done()
-        reject(new Error('The exposure worker did not answer in time'))
-      }, C.workerTimeoutMs)
       const onMessage = (event: MessageEvent<ExposureReply>) => {
         const reply = event.data
         if (reply.id !== id) return

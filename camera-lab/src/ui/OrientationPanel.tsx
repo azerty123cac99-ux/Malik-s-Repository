@@ -8,7 +8,7 @@ import { recordCaptures, runMethodB } from '../capture/runCapture'
 import { detectionService } from '../detection/detectionService'
 import { getLabState, recordTest } from '../diagnostics/store'
 import type { TestId } from '../diagnostics/tests'
-import type { CameraFacing, DetectionModelId, MeasurementRow } from '../shared/types'
+import type { CameraFacing, DetectionFrameResult, DetectionModelId, MeasurementRow } from '../shared/types'
 import { CameraButtons } from './CameraControls'
 import { runBusy, useIsBusy, useLandscape, useLiveFacing, useTrackInfo } from './cameraHooks'
 import { Actions, Button, Choice, Note, OwnerQuestion, Step, TestLine, Values } from './kit'
@@ -85,6 +85,8 @@ const MIRROR: Record<CameraFacing, string> = {
   rear: 'Can you read text normally, in the preview and in the test photo?',
   front: 'Is the preview like a mirror, and can you read text normally in the test photo?',
 }
+const itemCount = (r: DetectionFrameResult | null) => (r === null ? 0 : r.model === 'object' ? r.objects.length : r.model === 'face' ? r.faces.length : r.poses.length)
+
 const ALIGNED = 'Are the boxes or dots on the correct places?'
 
 function DirectionStep({ n, facing }: { n: string; facing: CameraFacing }) {
@@ -95,8 +97,15 @@ function DirectionStep({ n, facing }: { n: string; facing: CameraFacing }) {
   const photos = useSnapshot(captures)
   const testId: Extract<TestId, `orient-${string}`> = `orient-${facing}-${landscape ? 'landscape' : 'portrait'}`
   const ready = live === facing
-  const photo: StoredCapture | undefined = photos.filter((p) => p.result.facing === facing).at(-1)
-  const photoMatches = photo?.orientation === (landscape ? 'landscape' : 'portrait')
+  // The native camera has its own rotation logic, so its photos do not count here.
+  const photo: StoredCapture | undefined = photos
+    .filter((p) => p.result.facing === facing && p.result.method !== 'C-native-camera' && p.orientation === (landscape ? 'landscape' : 'portrait'))
+    .at(-1)
+  const detection = useDetection()
+  const hasOverlay = ready && detection.status === 'running' && itemCount(detection.lastResult) > 0
+  const [overlaySeen, setOverlaySeen] = useState<readonly string[]>([])
+  if (hasOverlay && !overlaySeen.includes(testId)) setOverlaySeen([...overlaySeen, testId])
+  const overlayOk = overlaySeen.includes(testId)
 
   const sizes: MeasurementRow[] = [
     { source: 'Track settings', width: info?.settings.width ?? null, height: info?.settings.height ?? null },
@@ -113,7 +122,6 @@ function DirectionStep({ n, facing }: { n: string; facing: CameraFacing }) {
         Screen: `${window.innerWidth} x ${window.innerHeight}`,
         'Screen angle': typeof screen.orientation === 'undefined' ? null : screen.orientation.angle,
         Sizes: sizes,
-        'Photo taken in this direction': photoMatches,
       },
     })
   }
@@ -159,9 +167,11 @@ function DirectionStep({ n, facing }: { n: string; facing: CameraFacing }) {
           </tbody>
         </table>
       </div>
-      <OwnerQuestion testId={testId} question={UPRIGHT} disabled={!ready} onAnswer={onAnswer} />
-      <OwnerQuestion testId={testId} question={MIRROR[facing]} disabled={!ready} onAnswer={onAnswer} />
-      <OwnerQuestion testId={testId} question={ALIGNED} options={['Yes', 'No', 'Not checked']} disabled={!ready} onAnswer={onAnswer} />
+      {ready && !photo && <Note>Take a test photo in this direction first.</Note>}
+      {ready && !overlayOk && <Note>For the last question, start the overlay in 10.1 and point the camera at an object until a box appears.</Note>}
+      <OwnerQuestion testId={testId} question={UPRIGHT} disabled={!ready || !photo} onAnswer={onAnswer} />
+      <OwnerQuestion testId={testId} question={MIRROR[facing]} disabled={!ready || !photo} onAnswer={onAnswer} />
+      <OwnerQuestion testId={testId} question={ALIGNED} options={['Yes', 'No', 'Not checked']} disabled={!ready || !overlayOk} onAnswer={onAnswer} />
       <TestLine id={`orient-${facing}-portrait`} />
       <TestLine id={`orient-${facing}-landscape`} />
     </Step>

@@ -17,10 +17,10 @@ The app never says that a photo is in Photos. Only you can check that.
 5. **3. Capture comparison**: run A (both streams), B and C. Compare the three photos with the zoom view.
 6. **5. Export**: share one photo and choose "Save Image". Open Photos and check it. Then answer the questions. Do the same with touch and hold.
 7. **6. Exposure**: start the analysis. Point the phone at a dark place, then at a window. Run "Test camera controls".
-8. **7. Object detection**: load the model. Point the phone at a cup, a chair or a bottle. Hold a result and mark each label. Tap an object that the app does not know. Run the 30-second test.
+8. **7. Object detection**: load the model and tap "Run". Point the phone at a cup, a chair or a bottle. Hold a result and mark each label. Tap an object that the app does not know. Run the 30-second test.
 9. **8. Orientation sensors**: start the sensors and tap Allow. Do the three positions.
 10. **9. Main workload**: run the 5-minute test. Do not lock the phone and do not leave the app. Feel if the phone becomes hot.
-11. **10. Image orientation**: rear portrait, rear landscape, then the front camera.
+11. **10. Image orientation**: tap "Start overlay" and point the phone at an object until a box appears. Hold the phone upright, tap "Take a test photo", and answer the questions. Turn the phone to its side and do it again. Then do the same with the front camera.
 12. **4. Photo quality**: do the five scenes when you can. They do not need to be on the same day. Photos disappear when the app closes, so rate each scene immediately.
 13. **12. Face and pose** (optional).
 14. **13. Report**: tap "Copy report" and send the text.

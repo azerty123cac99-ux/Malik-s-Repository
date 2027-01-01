@@ -1,4 +1,4 @@
-import type { CameraFacing, CaptureMethod, CaptureResult, MeasurementRow, StreamProfileId, TestStatus } from '../shared/types'
+import type { CameraFacing, CaptureMethod, CaptureResult, MeasurementRow, Measurements, StreamProfileId, TestStatus } from '../shared/types'
 
 let count = 0
 
@@ -56,17 +56,34 @@ export function toRow(r: CaptureResult): MeasurementRow {
   }
 }
 
-/** Null means: no new information (the owner cancelled). */
-export function statusOf(results: readonly CaptureResult[]): TestStatus | null {
-  const real = results.filter((r) => r.outcome !== 'cancelled')
-  if (real.length === 0) return null
-  if (real.some((r) => r.outcome === 'error' || r.previewAliveAfter === false)) return 'fail'
-  return real.some((r) => r.outcome === 'ok') ? 'pass' : 'unsupported'
+export const ROW_PREFIX = 'Result: '
+export type ResultRows = Record<string, MeasurementRow[]>
+
+/**
+ * The saved rows of earlier captures. A "camera is not live" row has no variant and no photo.
+ * A new result of the same camera and profile makes it obsolete.
+ */
+export function oldResultRows(measurements: Measurements, results: readonly CaptureResult[]): ResultRows {
+  const rows: ResultRows = {}
+  for (const [key, value] of Object.entries(measurements)) {
+    if (!key.startsWith(ROW_PREFIX) || !Array.isArray(value)) continue
+    const row = value[0]
+    const obsolete = row?.method === 'A-takePhoto' && row.variant === null && results.some((r) => r.facing === row.camera && r.profile === row.profile)
+    rows[key] = obsolete ? [] : value
+  }
+  return rows
 }
 
-export function errorsOf(results: readonly CaptureResult[]): string[] {
-  return results.flatMap((r) => [
-    ...(r.error ? [`${resultLabel(r)}: ${r.error}`] : []),
-    ...(r.previewAliveAfter === false ? [`${resultLabel(r)}: the preview stopped after the capture`] : []),
+/**
+ * Status from the newest result of every camera, profile and variant.
+ * A failure stays visible until the same combination works.
+ */
+export function summaryOfRows(rows: ResultRows): { status: TestStatus; errors: string[] } {
+  const all = Object.entries(rows).flatMap(([key, [row]]) => (row ? [{ name: key.slice(ROW_PREFIX.length), row }] : []))
+  const errors = all.flatMap(({ name, row }) => [
+    ...(row.error ? [`${name}: ${String(row.error)}`] : []),
+    ...(row.previewAliveAfter === false ? [`${name}: the preview stopped after the capture`] : []),
   ])
+  const failed = all.some(({ row }) => row.outcome === 'error' || row.previewAliveAfter === false)
+  return { status: failed ? 'fail' : all.some(({ row }) => row.outcome === 'ok') ? 'pass' : 'unsupported', errors }
 }

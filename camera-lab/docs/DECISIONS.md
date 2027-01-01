@@ -45,6 +45,7 @@ There is no router, no state library, no chart library, no PWA plugin and no CSS
 ## Capture and export
 
 - Method A asks for the maximum size, and also runs with no size, because WebKit can select a small size by default. It fails if the preview stops after the photo.
+- A capture failure stays visible until the same camera, stream and method work again.
 - Method C never guesses a cancel. Its capture time is "Not measured", because it would include the time that the owner needs.
 - At most 6 photos stay in memory. The original file is never changed. A mirrored photo is a second, re-encoded file.
 - "Pass" for a photo quality scene means that the scene is complete and rated, not that the quality is good.
@@ -66,7 +67,7 @@ There is no router, no state library, no chart library, no PWA plugin and no CSS
 - Load order with GPU selected: worker GPU, worker CPU, page GPU, page CPU. The panel shows which one is active and the exact error of each failure. CPU mode also needs WebGL2.
 - "GPU" means that the model loaded with the GPU setting and a first inference worked. MediaPipe does not report where each part runs.
 - "Dropped" is a new camera frame that did not go to the model, because the model was busy.
-- The model load and the first 5 results are not in the timed statistics. A cancelled or interrupted test is "Not tested" with a reason.
+- The model load and the first 5 results are not in the timed statistics. If the owner cancels or leaves the app, the test is "Not tested" with a reason. If the camera, the detection or the sensors stop, it is a Fail.
 - The model file is loaded from the address of the app. MediaPipe 1.5.0 does not store it elsewhere by default, as far as the source code shows.
 
 ## Exposure analysis

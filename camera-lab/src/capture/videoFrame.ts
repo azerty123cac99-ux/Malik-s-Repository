@@ -8,6 +8,7 @@ import { newResult } from './result'
 export async function captureVideoFrame(video: HTMLVideoElement, facing: CameraFacing, profile: StreamProfileId, onStart: () => void): Promise<CaptureResult> {
   const result = newResult('B-video-frame', facing, profile)
   const canvas = document.createElement('canvas')
+  onStart()
   const startedAt = performance.now()
   try {
     const { videoWidth, videoHeight } = video
@@ -18,7 +19,6 @@ export async function captureVideoFrame(video: HTMLVideoElement, facing: CameraF
     canvas.height = videoHeight
     const context = canvas.getContext('2d', { alpha: false })
     if (!context) throw new Error(`No 2D canvas at ${videoWidth} x ${videoHeight}`)
-    onStart()
     context.drawImage(video, 0, 0)
     const blob = await canvasToJpeg(canvas)
     result.captureMs = Math.round(performance.now() - startedAt)

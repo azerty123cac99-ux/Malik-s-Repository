@@ -6,7 +6,7 @@ import { detectionService } from './detectionService'
 import { periodRows, slowdownPercent } from './periods'
 import { setupMeasurements } from './recordResults'
 import { runTimedTest } from './runTimedTest'
-import type { TimedProgress, TimedTestResult } from './timedTest'
+import { timedTestStatus, type TimedProgress, type TimedTestResult } from './timedTest'
 
 /** Detection-only test. Detection must already run. An invalid test is never a pass. */
 export async function recordTimedTest(
@@ -22,14 +22,16 @@ export async function recordTimedTest(
     try {
       result = await runTimedTest({ durationMs, signal, onProgress })
     } catch (error) {
-      result = { valid: false, invalidReason: exactError(error), periods: [], total: null, warmupResults: 0, wakeLock: '' }
+      result = { valid: false, invalidReason: exactError(error), fault: true, periods: [], total: null, warmupResults: 0, wakeLock: '' }
     }
     const { valid, invalidReason, periods, total } = result
     recordTest(id, {
-      status: valid ? 'pass' : 'not-tested',
-      errors: invalidReason === null ? [] : [`Invalid test: ${invalidReason}`],
+      status: timedTestStatus(result),
+      errors: invalidReason === null ? [] : [result.fault ? invalidReason : `Invalid test: ${invalidReason}`],
       measurements: {
         ...setup,
+        // The frame size is known only after the first result.
+        frameSize: setupMeasurements(detectionService.getSnapshot()).frameSize ?? null,
         valid,
         invalidReason,
         plannedSeconds: durationMs / 1000,

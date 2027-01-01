@@ -41,7 +41,7 @@ function recordStart(request: CameraRequest, snapshot: CameraSnapshot): void {
       [key('result')]: result,
       [key('requested')]: sizeText(width, height),
       [key('video size')]: sizeText(info?.videoWidth, info?.videoHeight),
-      [key('start ms')]: snapshot.startMs,
+      [key('start ms (with the permission question, if shown)')]: snapshot.startMs,
       [key('settings')]: info ? [info.settings] : [],
       [key('capabilities')]: info?.capabilities ? [info.capabilities] : 'Not available',
     },

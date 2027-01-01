@@ -1,4 +1,4 @@
-import type { CameraSnapshot, DetectionSnapshot } from '../shared/types'
+import type { CameraSnapshot, DetectionSnapshot, TestStatus } from '../shared/types'
 import { PERIOD_MS, STALL_MS, WARMUP_RESULTS } from './config'
 import type { TimedSample } from './detectionService'
 import { PeriodCollector, type ExtraCounters, type PeriodStats } from './periods'
@@ -27,12 +27,19 @@ export interface TimedTestOptions {
 export interface TimedTestResult {
   valid: boolean
   invalidReason: string | null
+  /** True if something broke. False if the owner cancelled, left the app or changed the setup. */
+  fault: boolean
   /** Periods that were measured, also when the test is invalid. */
   periods: PeriodStats[]
   total: PeriodStats | null
   /** Real results before the start of the measurement. */
   warmupResults: number
   wakeLock: string
+}
+
+/** A fault is a real finding, so it is a Fail. An interrupted test proves nothing. */
+export function timedTestStatus(result: Pick<TimedTestResult, 'valid' | 'fault'>): TestStatus {
+  return result.valid ? 'pass' : result.fault ? 'fail' : 'not-tested'
 }
 
 export interface TimedTestDeps {
@@ -49,6 +56,14 @@ export interface TimedTestDeps {
   every(ms: number, tick: () => void): () => void
 }
 
+interface Stop {
+  reason: string
+  fault: boolean
+}
+const interrupted = (reason: string): Stop => ({ reason, fault: false })
+const broken = (reason: string): Stop => ({ reason, fault: true })
+const CAMERA_LOST_GRACE_MS = 1000
+
 /** Detection must already run. Never rejects. The model load and the first results are not measured. */
 export function runTimedTestWith(deps: TimedTestDeps, options: TimedTestOptions): Promise<TimedTestResult> {
   const { durationMs, periodMs = PERIOD_MS, signal, onProgress, getCounters, getFault } = options
@@ -61,21 +76,23 @@ export function runTimedTestWith(deps: TimedTestDeps, options: TimedTestOptions)
     let warmupResults = 0
     let lastResultAt = deps.now()
     let finished = false
+    let cameraLostAt: number | null = null
     const cleanups: Array<() => void> = []
     const wakeLock = deps.wakeLock()
 
-    function finish(invalidReason: string | null, endMs: number): void {
+    function finish(stop: Stop | null, endMs: number): void {
       if (finished) return
       finished = true
       for (const cleanup of cleanups) cleanup()
       const wakeLockText = wakeLock.describe()
       wakeLock.release()
       const periods = collector?.finish(endMs) ?? []
-      const empty = invalidReason === null && periods.some((p) => p.results === 0)
-      const reason = empty ? 'One period has no detection result' : invalidReason
+      const empty = stop === null && periods.some((p) => p.results === 0)
+      const reason = empty ? 'One period has no detection result' : (stop?.reason ?? null)
       resolve({
         valid: reason === null,
         invalidReason: reason,
+        fault: empty || (stop?.fault ?? false),
         periods,
         total: collector?.total(endMs) ?? null,
         warmupResults,
@@ -83,25 +100,34 @@ export function runTimedTestWith(deps: TimedTestDeps, options: TimedTestOptions)
       })
     }
 
-    function fault(now: number): string | null {
-      if (signal?.aborted) return 'Cancelled by the owner'
-      if (deps.isHidden()) return 'The page was hidden'
+    function stopReason(now: number): Stop | null {
+      if (signal?.aborted) return interrupted('Cancelled by the owner')
+      if (deps.isHidden()) return interrupted('The page was hidden')
       const cam = camera.getSnapshot()
-      if (cam.status !== 'live') return `The camera stopped (${cam.status})`
-      if (cam.request !== startCamera.request) return 'The camera or stream changed'
+      if (cam.request !== startCamera.request) return interrupted('The camera or stream changed')
+      if (cam.status === 'idle' || cam.status === 'starting') return interrupted(`The camera stopped (${cam.status})`)
+      if (cam.status !== 'live') {
+        // iOS can mute the camera just before it hides the page. Wait a moment to see which one it is.
+        cameraLostAt ??= now
+        return now - cameraLostAt < CAMERA_LOST_GRACE_MS ? null : broken(`The camera stopped (${cam.status})`)
+      }
+      cameraLostAt = null
       const d = detection.getSnapshot()
-      if (d.status === 'error') return `The detection failed: ${d.error ?? 'unknown error'}`
-      if (d.status !== 'running') return `The detection stopped (${d.status})`
+      if (d.status === 'error') return broken(`The detection failed: ${d.error ?? 'unknown error'}`)
+      // The load buttons are locked during a test, so "loading" means a worker crash and a fallback.
+      if (d.status === 'loading') return broken('The detection stopped and had to load again')
+      if (d.status !== 'running') return interrupted(`The detection stopped (${d.status})`)
       if (d.model !== startDetection.model || d.host !== startDetection.host || d.activeDelegate !== startDetection.activeDelegate)
-        return 'The model or the processor changed'
-      if (now - lastResultAt > STALL_MS) return `No detection result for ${STALL_MS / 1000} seconds`
-      return getFault?.() ?? null
+        return broken('The model or the processor changed')
+      if (now - lastResultAt > STALL_MS) return broken(`No detection result for ${STALL_MS / 1000} seconds`)
+      const extra = getFault?.()
+      return extra ? broken(extra) : null
     }
 
     function check(): void {
       if (finished) return
       const now = deps.now()
-      const reason = fault(now)
+      const reason = stopReason(now)
       if (reason !== null) {
         finish(reason, collector ? Math.min(now, measureStart + durationMs) : now)
         return

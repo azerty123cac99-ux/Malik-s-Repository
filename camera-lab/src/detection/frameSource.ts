@@ -2,7 +2,7 @@ import { exactError } from '../shared/errors'
 import { BITMAP_TIMEOUT_MS, FRAME_LONGEST_SIDE } from './config'
 import { targetFrameSize } from './frameLogic'
 import type { FrameImage } from './protocol'
-import { withVisibleTimeout } from './visibleTimeout'
+import { withVisibleTimeout } from '../shared/visibleTimeout'
 
 /** Calls back for each new frame of the video. Returns a stop function. */
 export function watchFrames(video: HTMLVideoElement, onFrame: (presentedFrames: number | null) => void): () => void {

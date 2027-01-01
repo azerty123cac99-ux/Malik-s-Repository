@@ -4,21 +4,19 @@ import { getLabState, recordTest } from '../diagnostics/store'
 import { onCapture, onCaptureStart } from '../shared/captureEvents'
 import { exactError } from '../shared/errors'
 import { Observable } from '../shared/observable'
-import type { CaptureResult, MeasurementRow } from '../shared/types'
+import type { CameraFacing, CaptureResult, MeasurementRow } from '../shared/types'
 import { compareExposure, type ExposureStats } from './analyze'
-import { analyzeNow, analyzePhoto, exposureService } from './exposureService'
+import { analyzeNow, analyzePhoto } from './exposureService'
 
 const MAX_ROWS = 20
-let liveAtCapture: { stats: ExposureStats; atMs: number } | null = null
+let liveAtCapture: { stats: ExposureStats; atMs: number; facing: CameraFacing } | null = null
 
 export const photoComparison = new Observable<{ last: MeasurementRow | null; error: string | null }>({ last: null, error: null })
 
 async function compare(result: CaptureResult): Promise<void> {
   if (!result.blob) return
-  // The native camera runs after the stream stops, so the newest live analysis is the best reference.
-  const snap = exposureService.getSnapshot()
-  const latest = snap.stats && snap.statsAtMs !== null ? { stats: snap.stats, atMs: snap.statsAtMs } : null
-  const live = result.method === 'C-native-camera' ? (latest ?? liveAtCapture) : liveAtCapture
+  // A frame from the other camera shows another scene.
+  const live = liveAtCapture?.facing === result.facing ? liveAtCapture : null
   const ageMs = live ? performance.now() - live.atMs : null
   try {
     const photo = await analyzePhoto(result.blob)
@@ -51,7 +49,7 @@ async function compare(result: CaptureResult): Promise<void> {
   } catch (error) {
     const exact = exactError(error)
     photoComparison.update({ error: exact })
-    recordTest('exposure-photo', { errors: [exact] })
+    recordTest('exposure-photo', { status: 'fail', errors: [exact] })
   }
 }
 
@@ -64,11 +62,13 @@ export function installPhotoComparison(): void {
     liveAtCapture = null
     try {
       const video = cameraService.getVideo()
-      const now = video && analyzeNow(video)
-      if (now) liveAtCapture = { stats: now.stats, atMs: performance.now() }
+      const { status, request } = cameraService.getSnapshot()
+      if (!video || !request || status !== 'live') return
+      const now = analyzeNow(video)
+      if (now) liveAtCapture = { stats: now.stats, atMs: performance.now(), facing: request.facing }
     } catch {
       // The comparison is extra information. It must never stop a capture.
     }
   })
-  onCapture((result) => void compare(result))
+  onCapture(compare)
 }

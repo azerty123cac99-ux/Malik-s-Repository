@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { round } from '../diagnostics/stats'
-import { beginBusy, recordTest } from '../diagnostics/store'
+import { beginBusy, recordTest, useLab } from '../diagnostics/store'
 import type { TestId } from '../diagnostics/tests'
 import { SENSOR_CONFIG as C } from '../sensors/config'
 import type { Posture } from '../sensors/math'
-import { calibrated, sensorService, type SensorSnapshot, type StillResult } from '../sensors/sensorService'
+import { calibrated, RepeatTest, sensorService, type SensorSnapshot, type StillResult } from '../sensors/sensorService'
 import { exactError } from '../shared/errors'
 import { Actions, Button, Note, OwnerQuestion, Step, TestLine, Values } from './kit'
 import { useSnapshot } from './services'
@@ -34,6 +34,7 @@ const degrees = (v: number | undefined) => (v === undefined ? null : `${round(v)
 export function SensorsPanel() {
   const s = useSnapshot(sensorService)
   const level = calibrated(s)
+  const busy = useLab().busy.length > 0
   const names = s.posture ? TESTS[s.posture] : null
   const on = s.status === 'live' || s.status === 'waiting' || s.status === 'asking'
   return (
@@ -42,7 +43,7 @@ export function SensorsPanel() {
         <p className="muted">Roll: clockwise is positive. Pitch: 0 is the horizon, and camera up is positive.</p>
         <Actions>
           {on ? (
-            <Button onClick={() => sensorService.stop()}>Stop sensors</Button>
+            <Button disabled={busy} onClick={() => sensorService.stop()}>Stop sensors</Button>
           ) : (
             <Button variant="primary" onClick={() => void sensorService.start()}>
               Start sensors
@@ -88,6 +89,7 @@ export function SensorsPanel() {
 function StillTest({ posture, sensors }: { posture: Posture; sensors: SensorSnapshot }) {
   const { id, n, title, how, a, b } = TESTS[posture]
   const [running, setRunning] = useState(false)
+  const busy = useLab().busy.length > 0
   const [result, setResult] = useState<StillResult | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -98,7 +100,7 @@ function StillTest({ posture, sensors }: { posture: Posture; sensors: SensorSnap
     setResult(null)
     try {
       const r = await sensorService.measureStill()
-      if (r.posture !== posture) throw new Error(`The phone was in position "${TESTS[r.posture].title}", not "${title}"`)
+      if (r.posture !== posture) throw new RepeatTest(`The phone was in position "${TESTS[r.posture].title}", not "${title}"`)
       setResult(r)
       const noiseOf = (v: { sd: number; range: number }) => [round(v.sd, 3), round(v.range, 2)] as const
       recordTest(id, {
@@ -118,7 +120,7 @@ function StillTest({ posture, sensors }: { posture: Posture; sensors: SensorSnap
       })
     } catch (e) {
       setError(exactError(e))
-      recordTest(id, { errors: [exactError(e)] })
+      recordTest(id, { status: e instanceof RepeatTest ? 'not-tested' : 'fail', errors: [exactError(e)] })
     } finally {
       setRunning(false)
       release()
@@ -134,7 +136,7 @@ function StillTest({ posture, sensors }: { posture: Posture; sensors: SensorSnap
         {failure ? (
           <Button onClick={() => recordTest(id, { status: failure, errors: [sensors.error ?? sensors.status] })}>Save this sensor error</Button>
         ) : (
-          <Button variant="primary" disabled={sensors.status !== 'live' || running} onClick={() => void run()}>
+          <Button variant="primary" disabled={sensors.status !== 'live' || busy} onClick={() => void run()}>
             {running ? 'Hold still...' : 'Measure noise'}
           </Button>
         )}
