@@ -6,7 +6,7 @@ All files come from this site. The app does not download a model or a script fro
 
 | File in `public/models` | Use | Size (bytes) | License |
 |---|---|---|---|
-| `efficientdet_lite0.tflite` | Object detection (primary) | 4,602,795 | **Not confirmed for this exact file.** See below |
+| `efficientdet_lite0.tflite` | Object detection (primary) | 4,602,795 | Apache 2.0, from a model card for this exact file. See the limits below |
 | `face_landmarker.task` | Face points (optional) | 3,758,596 | Apache 2.0, from the model cards |
 | `pose_landmarker_lite.task` | Body points (optional) | 5,777,746 | Apache 2.0, from the model card |
 
@@ -28,7 +28,15 @@ Sources (official Google storage, fixed version folder `1`):
 
 - **Face.** The `.task` file contains a face detector, a face landmark model and a blendshape model. The text of these Google model cards was read, and each says "Licensed under Apache License, Version 2.0": "MediaPipe BlazeFace (Short Range)", "MediaPipe Face Mesh V2" and "Blendshape V2". The cards are at `storage.googleapis.com/mediapipe-assets/`. The `.task` file itself has no license text.
 - **Pose.** The model card "BlazePose GHUM 3D" covers the Lite model and says "Licensed under Apache License, Version 2.0". The `.task` file itself has no license text.
-- **Object.** The metadata in the file has no license text. No model card for this exact file was found at a reachable address. Two related sources use Apache 2.0: the EfficientDet code of Google (`github.com/google/automl`, which also lists EfficientDet-lite0) and the MediaPipe code. This makes Apache 2.0 likely, but it does not prove the license of these weights. A web search found only indirect evidence too: a LiteRT community copy of EfficientDet-Lite0 on Hugging Face has the tag Apache 2.0. The MediaPipe documentation (`developers.google.com/edge/mediapipe/solutions/vision/object_detector`) could not be opened from the build session. Check that page before any use outside this private test.
+- **Object.** Checked on 2027-01-01. The repository `litert-community/MediaPipe-ObjectDetector-EfficientDet-Lite0` on Hugging Face (revision `2c3b3e2fc45b9fddf8ef8ad03a63ca874458add6`) contains `efficientdet_lite0_int8.tflite`. Hugging Face lists the same size (4,602,795 bytes) and the same SHA-256 (`0720bf24…c723bb`) as the file in this app. So it is the same file. Its model card says `license: apache-2.0`, and "Distributed under Apache License, Version 2.0 alongside the MediaPipe release artifacts". It also names the Google storage address as the source.
+
+  What is still uncertain:
+  - The license statement is on the card, not in the file. The metadata in the file has no license text.
+  - The card is from the LiteRT Community organization. Hugging Face does not show this organization as verified. The single upload is from the account `schmidt-sebastian`. This session did not confirm that the account speaks for Google.
+  - The Google documentation page for the object detector could not be opened from the build session, so there is no second confirmation from Google itself.
+  - The model was trained with the COCO photos. The card does not speak about the rights in those photos.
+
+  Conclusion: this is direct evidence for Apache 2.0, and it is sufficient for this private test. Before a commercial release, check the Google page also. This is not legal advice.
 
 ## What the object model knows
 
