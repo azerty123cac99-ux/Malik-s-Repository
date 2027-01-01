@@ -1,0 +1,31 @@
+/** Every test of the lab. The order is the order in the report. */
+export const TEST_DEFS = [
+  { id: 'environment', group: '1 Environment', title: 'Environment values read' },
+  { id: 'camera-rear', group: '2 Camera', title: 'Rear camera opens' },
+  { id: 'camera-front', group: '2 Camera', title: 'Front camera opens' },
+  { id: 'camera-background', group: '2 Camera', title: 'Camera after return from background' },
+  { id: 'camera-cycles', group: '2 Camera', title: '10 stop/start cycles' },
+  { id: 'cold-launch', group: '2 Camera', title: 'Cold-launch counter' },
+  { id: 'orient-rear-portrait', group: '3 Orientation', title: 'Rear, portrait' },
+  { id: 'orient-rear-landscape', group: '3 Orientation', title: 'Rear, landscape' },
+  { id: 'orient-front-portrait', group: '3 Orientation', title: 'Front, portrait' },
+  { id: 'orient-front-landscape', group: '3 Orientation', title: 'Front, landscape' },
+  { id: 'mirror-export', group: '3 Orientation', title: 'Mirrored front export' },
+  { id: 'motion', group: '3 Orientation', title: 'Motion sensors (roll and pitch)' },
+  { id: 'capture-a-standard', group: '4 Capture', title: 'A: takePhoto, Standard stream' },
+  { id: 'capture-a-high', group: '4 Capture', title: 'A: takePhoto, High stream' },
+  { id: 'capture-b', group: '4 Capture', title: 'B: video frame' },
+  { id: 'capture-c', group: '4 Capture', title: 'C: native camera' },
+  { id: 'export-share', group: '5 Export', title: 'Share sheet' },
+  { id: 'export-fallback', group: '5 Export', title: 'Touch and hold' },
+  { id: 'detect-face', group: '6 Detection', title: 'Face model' },
+  { id: 'detect-pose', group: '6 Detection', title: 'Pose model' },
+  { id: 'detect-object', group: '6 Detection', title: 'Object model' },
+  { id: 'detect-30s', group: '6 Detection', title: '30-second test' },
+  { id: 'detect-5min', group: '6 Detection', title: '5-minute test' },
+  { id: 'offline-ready', group: '7 Offline and privacy', title: 'All files verified in the cache' },
+  { id: 'offline-airplane', group: '7 Offline and privacy', title: 'Airplane-mode test' },
+  { id: 'external-blocked', group: '7 Offline and privacy', title: 'External connections blocked by policy' },
+] as const
+
+export type TestId = (typeof TEST_DEFS)[number]['id']
