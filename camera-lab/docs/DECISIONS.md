@@ -59,6 +59,16 @@ There is no router, no state library, no chart library, no PWA plugin and no CSS
 - `robots.txt` allows crawling on purpose, because a crawler must read the page headers to see `noindex`.
 - The compatibility date is the newest date that the installed Wrangler supports.
 
+## Detection
+
+- Detection runs in a module worker, one worker for each loaded model. The app ends the worker on close, which releases its WASM memory.
+- The app does not use `FilesetResolver`. It imports the MediaPipe module loader itself. Thus one WASM build (13.8 MB) is enough for the worker and for the main-thread fallback.
+- Load order with GPU selected: worker GPU, worker CPU, page GPU, page CPU. The panel shows which one is active and the exact error of each failure. CPU mode also needs WebGL2.
+- "GPU" means that the model loaded with the GPU setting and a first inference worked. MediaPipe does not report where each part runs.
+- "Dropped" is a new camera frame that did not go to the model, because the model was busy.
+- The model load and the first 5 results are not in the timed statistics. A cancelled or interrupted test is "Not tested" with a reason.
+- The model file is loaded from the address of the app. MediaPipe 1.5.0 does not store it elsewhere by default, as far as the source code shows.
+
 ## Exposure analysis
 
 - It is arithmetic on a copy of the frame, 160 px wide, about 3 times per second, in its own worker. It is not AI.

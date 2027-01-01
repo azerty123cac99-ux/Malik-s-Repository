@@ -1,0 +1,8 @@
+.item-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+.item-list > li { border: 1px solid var(--line); border-radius: 0.5rem; padding: 0.6rem 0.75rem; display: grid; gap: 0.5rem; }
+.item-head { display: flex; justify-content: space-between; gap: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.counter { display: flex; align-items: center; gap: 0.75rem; }
+.counter .btn { flex: 0 0 4rem; }
+.counter output { min-width: 2rem; text-align: center; font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+/* The live list changes all the time. A fixed height stops the buttons below from moving. */
+.live-items { min-height: 9rem; }

@@ -1,0 +1,148 @@
+import type { CameraSnapshot, DetectionSnapshot } from '../shared/types'
+import { PERIOD_MS, STALL_MS, WARMUP_RESULTS } from './config'
+import type { TimedSample } from './detectionService'
+import { PeriodCollector, type ExtraCounters, type PeriodStats } from './periods'
+import type { WakeLockHolder } from './wakeLock'
+
+export interface TimedProgress {
+  phase: 'warm-up' | 'measuring'
+  elapsedMs: number
+  durationMs: number
+  /** Finished periods. */
+  periods: readonly PeriodStats[]
+}
+
+export interface TimedTestOptions {
+  durationMs: number
+  periodMs?: number
+  /** Abort it to cancel the test. */
+  signal?: AbortSignal
+  onProgress?: (progress: TimedProgress) => void
+  /** Growing totals from other parts. Each period gets the difference. Called once per period. */
+  getCounters?: () => ExtraCounters
+  /** Extra reason to stop, for example lost sensors. Checked four times per second. */
+  getFault?: () => string | null
+}
+
+export interface TimedTestResult {
+  valid: boolean
+  invalidReason: string | null
+  /** Periods that were measured, also when the test is invalid. */
+  periods: PeriodStats[]
+  total: PeriodStats | null
+  /** Real results before the start of the measurement. */
+  warmupResults: number
+  wakeLock: string
+}
+
+export interface TimedTestDeps {
+  detection: {
+    getSnapshot(): DetectionSnapshot
+    subscribe(listener: () => void): () => void
+    onSample(listener: (sample: TimedSample) => void): () => void
+  }
+  camera: { getSnapshot(): CameraSnapshot; subscribe(listener: () => void): () => void }
+  isHidden(): boolean
+  onHidden(listener: () => void): () => void
+  wakeLock(): WakeLockHolder
+  now(): number
+  every(ms: number, tick: () => void): () => void
+}
+
+/** Detection must already run. Never rejects. The model load and the first results are not measured. */
+export function runTimedTestWith(deps: TimedTestDeps, options: TimedTestOptions): Promise<TimedTestResult> {
+  const { durationMs, periodMs = PERIOD_MS, signal, onProgress, getCounters, getFault } = options
+  const { detection, camera } = deps
+  return new Promise((resolve) => {
+    const startDetection = detection.getSnapshot()
+    const startCamera = camera.getSnapshot()
+    let collector: PeriodCollector | null = null
+    let measureStart = 0
+    let warmupResults = 0
+    let lastResultAt = deps.now()
+    let finished = false
+    const cleanups: Array<() => void> = []
+    const wakeLock = deps.wakeLock()
+
+    function finish(invalidReason: string | null, endMs: number): void {
+      if (finished) return
+      finished = true
+      for (const cleanup of cleanups) cleanup()
+      const wakeLockText = wakeLock.describe()
+      wakeLock.release()
+      const periods = collector?.finish(endMs) ?? []
+      const empty = invalidReason === null && periods.some((p) => p.results === 0)
+      const reason = empty ? 'One period has no detection result' : invalidReason
+      resolve({
+        valid: reason === null,
+        invalidReason: reason,
+        periods,
+        total: collector?.total(endMs) ?? null,
+        warmupResults,
+        wakeLock: wakeLockText,
+      })
+    }
+
+    function fault(now: number): string | null {
+      if (signal?.aborted) return 'Cancelled by the owner'
+      if (deps.isHidden()) return 'The page was hidden'
+      const cam = camera.getSnapshot()
+      if (cam.status !== 'live') return `The camera stopped (${cam.status})`
+      if (cam.request !== startCamera.request) return 'The camera or stream changed'
+      const d = detection.getSnapshot()
+      if (d.status === 'error') return `The detection failed: ${d.error ?? 'unknown error'}`
+      if (d.status !== 'running') return `The detection stopped (${d.status})`
+      if (d.model !== startDetection.model || d.host !== startDetection.host || d.activeDelegate !== startDetection.activeDelegate)
+        return 'The model or the processor changed'
+      if (now - lastResultAt > STALL_MS) return `No detection result for ${STALL_MS / 1000} seconds`
+      return getFault?.() ?? null
+    }
+
+    function check(): void {
+      if (finished) return
+      const now = deps.now()
+      const reason = fault(now)
+      if (reason !== null) {
+        finish(reason, collector ? Math.min(now, measureStart + durationMs) : now)
+        return
+      }
+      if (collector && now >= measureStart + durationMs) {
+        finish(null, measureStart + durationMs)
+        return
+      }
+      collector?.advance(now)
+      onProgress?.({
+        phase: collector ? 'measuring' : 'warm-up',
+        elapsedMs: collector ? now - measureStart : 0,
+        durationMs,
+        periods: collector ? [...collector.closed] : [],
+      })
+    }
+
+    cleanups.push(
+      detection.onSample((sample) => {
+        if (sample.kind === 'result') lastResultAt = sample.atMs
+        if (!collector) {
+          if (sample.kind === 'result' && ++warmupResults >= WARMUP_RESULTS) {
+            measureStart = sample.atMs
+            collector = new PeriodCollector(measureStart, periodMs, getCounters)
+          }
+          return
+        }
+        if (sample.atMs >= measureStart + durationMs) return
+        if (sample.kind === 'dropped') collector.addDropped(sample.atMs)
+        else collector.addResult(sample.atMs, { inferenceMs: sample.inferenceMs, roundTripMs: sample.roundTripMs ?? null })
+      }),
+      detection.subscribe(() => {
+        // Results also change the snapshot. Only a change of the status is urgent here.
+        if (detection.getSnapshot().status !== 'running') check()
+      }),
+      camera.subscribe(check),
+      deps.onHidden(check),
+      deps.every(250, check),
+    )
+    signal?.addEventListener('abort', check)
+    cleanups.push(() => signal?.removeEventListener('abort', check))
+    check()
+  })
+}
