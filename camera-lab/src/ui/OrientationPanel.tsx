@@ -3,6 +3,7 @@ import { answersStatus } from '../camera/answersStatus'
 import { cameraService } from '../camera/cameraService'
 import { sizeText } from '../camera/trackInfo'
 import { captures, type StoredCapture } from '../capture/captureStore'
+import { isInAppCapture } from '../capture/result'
 import { makeMirrored, MIRROR_QUESTION, mirrorExport } from '../capture/makeMirrored'
 import { recordCaptures, runMethodB } from '../capture/runCapture'
 import { detectionService } from '../detection/detectionService'
@@ -97,9 +98,9 @@ function DirectionStep({ n, facing }: { n: string; facing: CameraFacing }) {
   const photos = useSnapshot(captures)
   const testId: Extract<TestId, `orient-${string}`> = `orient-${facing}-${landscape ? 'landscape' : 'portrait'}`
   const ready = live === facing
-  // The native camera has its own rotation logic, so its photos do not count here.
+  // Photos from the iPhone camera have their own rotation logic, so they do not count here.
   const photo: StoredCapture | undefined = photos
-    .filter((p) => p.result.facing === facing && p.result.method !== 'C-native-camera' && p.orientation === (landscape ? 'landscape' : 'portrait'))
+    .filter((p) => p.result.facing === facing && isInAppCapture(p.result) && p.orientation === (landscape ? 'landscape' : 'portrait'))
     .at(-1)
   const detection = useDetection()
   const hasOverlay = ready && detection.status === 'running' && itemCount(detection.lastResult) > 0

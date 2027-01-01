@@ -108,7 +108,8 @@ export interface CameraService {
 
 // ---------- Capture ----------
 
-export type CaptureMethod = 'A-takePhoto' | 'B-video-frame' | 'C-native-camera'
+/** D is only a quality reference: a photo from the separate Apple Camera app, chosen from Photos. */
+export type CaptureMethod = 'A-takePhoto' | 'B-video-frame' | 'C-native-camera' | 'D-apple-camera'
 
 export interface CaptureResult {
   id: string

@@ -7,7 +7,7 @@ import { emitCapture, emitCaptureStart } from '../shared/captureEvents'
 import type { CameraFacing, CaptureResult, StreamProfileId } from '../shared/types'
 import { methodState, type CaptureFeatures } from './fallback'
 import { storeCapture } from './captureStore'
-import { fileInputSupported, openNativeCamera } from './nativeCamera'
+import { fileInputSupported, openNativeCamera, openPhotoPicker } from './nativeCamera'
 import { newResult, oldResultRows, resultKey, ROW_PREFIX, summaryOfRows, toRow } from './result'
 import { captureTakePhoto, readPhotoCapabilities, takePhotoFeatures, type PhotoCapabilityResult } from './takePhoto'
 import { captureVideoFrame } from './videoFrame'
@@ -81,6 +81,18 @@ export function runMethodC(facing: CameraFacing, done: (result: CaptureResult) =
     void cameraService.stop()
   }
   openNativeCamera(facing, stopStream, {
+    onFile: (result) => {
+      void accept(result)
+      done(result)
+    },
+    onCancel: done,
+    onNoFileYet: noFileYet,
+  })
+}
+
+/** Reference D. Call it directly from the tap. The camera stream stays as it is. */
+export function chooseApplePhoto(done: (result: CaptureResult) => void, noFileYet: () => void): void {
+  openPhotoPicker({
     onFile: (result) => {
       void accept(result)
       done(result)

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { isInAppCapture } from '../capture/result'
 import { connections } from '../diagnostics/connections'
 import { beginBusy, recordTest, useLab } from '../diagnostics/store'
 import {
@@ -178,7 +179,11 @@ function UpdateStep() {
             Check for update
           </Button>
         )}
+        <Button disabled={testRuns || cameraOn} onClick={() => offlineService.signIn()}>
+          Sign in again
+        </Button>
       </Actions>
+      <p className="muted">"Sign in again" is only for a site with a login (Cloudflare Access). It loads the page again. After the login, close the app fully and open it again before you test the camera.</p>
       {offline.updateWaiting && testRuns && <p>A test runs now. Wait until it ends. An update reloads the page.</p>}
       {offline.updateWaiting && !testRuns && cameraOn && <p>Stop the camera first. An update reloads the page.</p>}
       {offline.updateWaiting && <p className="muted">Close other tabs of this app before you update.</p>}
@@ -225,7 +230,7 @@ function useGuideFacts(): void {
     () =>
       onCapture((result) => {
         // The native camera (method C) works without this app, so it proves nothing here.
-        if (result.method !== 'C-native-camera' && result.outcome === 'ok') note('capture', null)
+        if (isInAppCapture(result) && result.outcome === 'ok') note('capture', null)
       }),
     [],
   )

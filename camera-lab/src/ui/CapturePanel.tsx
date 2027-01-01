@@ -3,7 +3,7 @@ import { openCamera } from '../camera/openCamera'
 import { chosenProfile } from '../camera/previewSettings'
 import { toSafeRow } from '../camera/trackInfo'
 import { captures } from '../capture/captureStore'
-import { methodState, nextMethod } from '../capture/fallback'
+import { methodState, nextMethod, type AppMethod } from '../capture/fallback'
 import { megapixels, newResult, resultKey, resultLabel } from '../capture/result'
 import { ratingQuestion, readFeatures, recordCaptures, runMethodA, runMethodB, runMethodC, testIdOf } from '../capture/runCapture'
 import { STREAM_PROFILES, type CameraFacing, type CaptureMethod, type CaptureResult, type MeasurementRow } from '../shared/types'
@@ -13,12 +13,12 @@ import { Actions, Button, Note, OwnerQuestion, Step, TestLine, Values } from './
 import { Thumbnails } from './PhotoViewer'
 import { useCamera, useSnapshot } from './services'
 
-const METHOD_TEXT: Record<CaptureMethod, string> = {
+const METHOD_TEXT: Record<AppMethod, string> = {
   'A-takePhoto': 'A: takePhoto',
   'B-video-frame': 'B: video frame',
   'C-native-camera': 'C: native camera',
 }
-const METHODS = Object.keys(METHOD_TEXT) as CaptureMethod[]
+const METHODS = Object.keys(METHOD_TEXT) as AppMethod[]
 
 export function CapturePanel() {
   const camera = useCamera()

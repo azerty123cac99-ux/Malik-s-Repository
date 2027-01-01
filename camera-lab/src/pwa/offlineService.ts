@@ -28,6 +28,8 @@ interface LabOfflineService extends OfflineService {
   getSnapshot(): LabOfflineSnapshot
   /** Downloads missing or damaged files again. Finished files are kept. */
   repair(): Promise<void>
+  /** Opens the page from the network, so that a login in front of the site can appear. */
+  signIn(): void
 }
 
 type WorkerMessage =
@@ -302,12 +304,17 @@ function createOfflineService(): LabOfflineService {
         try {
           await registration.update()
         } catch (error) {
-          store.update({ notice: `The check for an update failed. An internet connection is necessary. ${exactError(error)}` })
+          store.update({ notice: `The check for an update failed. You need an internet connection. If the site has a login, press "Sign in again". ${exactError(error)}` })
           return
         }
         // The "installed" event gives its own message.
         if (!registration.installing && !registration.waiting) store.update({ notice: 'No new version found.' })
       }),
+
+    signIn: () => {
+      if (getLabState().busy.length > 0) return
+      location.assign('/?signin=1')
+    },
 
     applyUpdate: async () => {
       if (getLabState().busy.length > 0) {

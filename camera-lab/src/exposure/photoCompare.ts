@@ -16,7 +16,8 @@ export const photoComparison = new Observable<{ last: MeasurementRow | null; err
 async function compare(result: CaptureResult): Promise<void> {
   if (!result.blob) return
   // A frame from the other camera shows another scene.
-  const live = liveAtCapture?.facing === result.facing ? liveAtCapture : null
+  // A photo from the Apple Camera app has no live frame at all.
+  const live = result.method !== 'D-apple-camera' && liveAtCapture?.facing === result.facing ? liveAtCapture : null
   const ageMs = live ? performance.now() - live.atMs : null
   try {
     const photo = await analyzePhoto(result.blob)

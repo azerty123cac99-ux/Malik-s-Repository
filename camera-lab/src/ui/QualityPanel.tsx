@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { captures } from '../capture/captureStore'
-import { CRITERIA, LETTERS, qualityStatus, ratingKey, RATINGS, stateKey, type MethodLetter } from '../capture/quality'
-import { runMethodA, runMethodB, runMethodC } from '../capture/runCapture'
+import { ALL_LETTERS, CRITERIA, qualityStatus, ratingKey, RATINGS, stateKey, type MethodLetter } from '../capture/quality'
+import { chooseApplePhoto, runMethodA, runMethodB, runMethodC } from '../capture/runCapture'
 import { sizeText } from '../camera/trackInfo'
 import { getLabState, recordTest, useTest } from '../diagnostics/store'
 import type { TestId } from '../diagnostics/tests'
@@ -22,7 +22,7 @@ const SCENES: ReadonlyArray<{ id: SceneId; label: string; help: string }> = [
   { id: 'quality-shiny', label: '4. Shiny object', help: 'A shiny or luxury object, close up.' },
   { id: 'quality-building', label: '5. Building', help: 'A building with straight vertical lines.' },
 ]
-const METHOD_NAME: Record<MethodLetter, string> = { A: 'A: takePhoto', B: 'B: video frame', C: 'C: native camera' }
+const METHOD_NAME: Record<MethodLetter, string> = { A: 'A: takePhoto', B: 'B: video frame', C: 'C: native camera', D: 'D: Apple Camera app (reference)' }
 
 /** Merges first, then works out the status from the full record. */
 function record(id: SceneId, patch: TestPatch): void {
@@ -30,7 +30,7 @@ function record(id: SceneId, patch: TestPatch): void {
   const old = lab.results[lab.context][id]
   const measurements = { ...old?.measurements, ...patch.measurements }
   const answers = { ...old?.answers, ...patch.answers }
-  const errors = LETTERS.flatMap((l) => {
+  const errors = ALL_LETTERS.flatMap((l) => {
     const error = measurements[`${l} error`]
     return typeof error === 'string' ? [`${METHOD_NAME[l]}: ${error}`] : []
   })
@@ -70,6 +70,7 @@ export function QualityPanel() {
   const [sceneId, setSceneId] = useState<SceneId>('quality-sky')
   const [ids, setIds] = useState<Partial<Record<SceneId, Partial<Record<MethodLetter, string>>>>>({})
   const [nativeState, setNativeState] = useState<'none' | 'open' | 'no-file' | 'done'>('none')
+  const [pickState, setPickState] = useState<'none' | 'open' | 'no-file' | 'done'>('none')
   const scene = SCENES.find((s) => s.id === sceneId)!
   const test = useTest(sceneId)
   const sceneIds = Object.values(ids[sceneId] ?? {})
@@ -91,6 +92,7 @@ export function QualityPanel() {
   function takeC() {
     const id = sceneId
     setNativeState('open')
+    setPickState('none')
     runMethodC(
       'rear',
       (result) => {
@@ -101,16 +103,32 @@ export function QualityPanel() {
     )
   }
 
+  function takeD() {
+    const id = sceneId
+    setPickState('open')
+    chooseApplePhoto(
+      (result) => {
+        setPickState('done')
+        keep(id, 'D', result)
+      },
+      () => setPickState('no-file'),
+    )
+  }
+
   return (
     <>
       <Step n="4.1" title="Choose a scene">
-        <Choice label="Scene" value={sceneId} disabled={busy || nativeState === 'open'} options={SCENES.map((s) => ({ value: s.id, label: s.label }))} onChange={(id) => { setSceneId(id); setNativeState('none') }} />
+        <Choice label="Scene" value={sceneId} disabled={busy || nativeState === 'open' || pickState === 'open'} options={SCENES.map((s) => ({ value: s.id, label: s.label }))} onChange={(id) => { setSceneId(id); setNativeState('none'); setPickState('none') }} />
         <p>{scene.help}</p>
         <ProfileChoice />
       </Step>
 
       <Step n="4.2" title="Take the photos from one position">
-        <p>Stand still or put the phone on a support. Keep the same position for A, B and C.</p>
+        <p>Stand still or put the phone on a support. Keep the same position for all photos.</p>
+        <Note>
+          First take the reference: leave this app, open the Apple Camera app, use normal photo mode at 1x, and take one photo. Do not edit it. Then come back. Do this first,
+          because iOS can close Camera Lab in the background, and photos that are not rated are then lost.
+        </Note>
         {!rearLive && <Note>Methods A and B need the rear camera. Start it first.</Note>}
         <Actions>
           <Button variant="primary" disabled={busy || !rearLive} onClick={() => void runBusy('quality-capture', takeAB)}>
@@ -119,16 +137,22 @@ export function QualityPanel() {
           <Button variant="primary" disabled={busy} onClick={takeC}>
             2. Take C (native camera)
           </Button>
+          <Button variant="primary" disabled={busy || nativeState === 'open'} onClick={takeD}>
+            3. Choose D (Apple Camera photo)
+          </Button>
         </Actions>
+        {pickState === 'open' && <p role="status">Tap "Photo Library", then choose the Apple Camera photo of this scene.</p>}
+        {pickState === 'no-file' && <Note>No photo arrived yet. If you cancelled, choose D again.</Note>}
         <NativeNotes state={nativeState} cameraOff={facing === null} />
         <Values
-          rows={LETTERS.map((l) => {
+          rows={ALL_LETTERS.map((l) => {
             const state = test.measurements[stateKey(l)]
             const size = test.measurements[`${l} size`]
-            const text = state === 'ok' ? `Captured, ${String(size)}` : state === 'unsupported' ? 'Unsupported' : state === 'error' ? 'Error' : 'Not tested'
+            const text = state === 'ok' ? `Captured, ${String(size)}, ${String(test.measurements[`${l} mime`] ?? 'type not given')}` : state === 'unsupported' ? 'Unsupported' : state === 'error' ? 'Error' : 'Not tested'
             return [METHOD_NAME[l], text] as const
           })}
         />
+        <p className="muted">D is only a reference. It does not change the result of the test. iOS can convert a photo when you choose it, so the app shows the type and size that it received.</p>
         {test.errors.map((e) => (
           <Note key={e} kind="error">
             {e}
@@ -138,7 +162,7 @@ export function QualityPanel() {
 
       <Step n="4.3" title="Compare and rate">
         <Thumbnails items={scenePhotos} />
-        {LETTERS.filter((l) => test.measurements[stateKey(l)] === 'ok').map((l) => (
+        {ALL_LETTERS.filter((l) => test.measurements[stateKey(l)] === 'ok').map((l) => (
           <div key={l} className="capture-result">
             <h4>{METHOD_NAME[l]}</h4>
             {CRITERIA.map((c) => (

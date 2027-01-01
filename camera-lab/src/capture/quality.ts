@@ -1,7 +1,10 @@
 import type { Measurements, TestStatus } from '../shared/types'
 
-export type MethodLetter = 'A' | 'B' | 'C'
+export type MethodLetter = 'A' | 'B' | 'C' | 'D'
+/** The methods under test. */
 export const LETTERS: readonly MethodLetter[] = ['A', 'B', 'C']
+/** D is the Apple Camera app. It is a reference, so it does not change the status of a scene. */
+export const ALL_LETTERS: readonly MethodLetter[] = [...LETTERS, 'D']
 export const CRITERIA = ['highlights', 'shadows', 'sharpness', 'noise', 'color'] as const
 export const RATINGS = ['Good', 'Acceptable', 'Poor'] as const
 

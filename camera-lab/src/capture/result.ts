@@ -32,6 +32,9 @@ export function resultLabel(r: CaptureResult): string {
   return `${r.method.charAt(0)}${variant}, ${r.facing}${r.profile ? `, ${r.profile}` : ''}`
 }
 
+/** True for a photo that the app itself took from the live stream. */
+export const isInAppCapture = (r: CaptureResult): boolean => r.method === 'A-takePhoto' || r.method === 'B-video-frame'
+
 export const megapixels = (r: CaptureResult): number | null =>
   r.decodedWidth && r.decodedHeight ? Math.round((r.decodedWidth * r.decodedHeight) / 10_000) / 100 : null
 

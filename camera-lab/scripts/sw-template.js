@@ -83,6 +83,13 @@ self.addEventListener('fetch', (event) => {
   const { request } = event
   const url = new URL(request.url)
   if (request.method !== 'GET' || url.origin !== self.location.origin) return
+  // Cloudflare Access sets its login cookie at an address below /cdn-cgi/. The cached page must not replace that answer.
+  if (url.pathname.startsWith('/cdn-cgi/')) return
+  if (request.mode === 'navigate' && url.searchParams.has('signin')) {
+    // Cached pages never show a login page. This address goes to the network, so that a login in front of the site can answer.
+    event.respondWith(fetch(request).catch(() => respond(request, '/')))
+    return
+  }
   const key = request.mode === 'navigate' ? '/' : url.pathname
   if (!FILES.has(key)) return
   event.respondWith(respond(request, key))

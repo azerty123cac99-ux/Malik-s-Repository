@@ -1,4 +1,4 @@
-import type { CameraFacing, CaptureResult } from '../shared/types'
+import type { CameraFacing, CaptureMethod, CaptureResult } from '../shared/types'
 import { finishWithBlob } from './finish'
 import { newResult } from './result'
 
@@ -15,18 +15,24 @@ export interface NativeCameraEvents {
 const NO_FILE_HINT_MS = 4000
 let disposeOld: (() => void) | null = null
 
-/**
- * Method C. Opens the iPhone camera app view through a file input.
- * Call it directly in the tap handler: nothing here waits before input.click().
- */
+/** Method C. Opens the iPhone camera view through a file input. */
 export function openNativeCamera(facing: CameraFacing, stopStream: () => void, events: NativeCameraEvents): void {
-  disposeOld?.()
   stopStream()
+  openFileInput('C-native-camera', facing, facing === 'front' ? 'user' : 'environment', events)
+}
 
+/** Reference D. The owner chooses a photo that the Apple Camera app took before. */
+export function openPhotoPicker(events: NativeCameraEvents): void {
+  openFileInput('D-apple-camera', 'rear', null, events)
+}
+
+/** Call it directly in the tap handler: nothing here waits before input.click(). */
+function openFileInput(method: CaptureMethod, facing: CameraFacing, capture: string | null, events: NativeCameraEvents): void {
+  disposeOld?.()
   const input = document.createElement('input')
   input.type = 'file'
   input.accept = 'image/*'
-  input.setAttribute('capture', facing === 'front' ? 'user' : 'environment')
+  if (capture) input.setAttribute('capture', capture)
   input.className = 'native-camera-input'
   input.tabIndex = -1
   input.setAttribute('aria-hidden', 'true')
@@ -58,12 +64,12 @@ export function openNativeCamera(facing: CameraFacing, stopStream: () => void, e
   input.addEventListener('change', () => {
     const file = input.files?.[0]
     dispose()
-    if (file) void finishWithBlob(newResult('C-native-camera', facing, null), file).then(events.onFile)
-    else events.onCancel({ ...newResult('C-native-camera', facing, null), outcome: 'cancelled' })
+    if (file) void finishWithBlob(newResult(method, facing, null), file).then(events.onFile)
+    else events.onCancel({ ...newResult(method, facing, null), outcome: 'cancelled' })
   })
   input.addEventListener('cancel', () => {
     dispose()
-    events.onCancel({ ...newResult('C-native-camera', facing, null), outcome: 'cancelled' })
+    events.onCancel({ ...newResult(method, facing, null), outcome: 'cancelled' })
   })
   window.addEventListener('blur', away)
   window.addEventListener('focus', back)
