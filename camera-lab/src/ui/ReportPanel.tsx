@@ -99,6 +99,7 @@ export function ReportPanel() {
             </tbody>
           </table>
         </div>
+        {confirmClear && <Note kind="warn">This deletes all {NAMES[lab.context]} results, but not the cold-launch counter.</Note>}
         <Actions>
           {confirmClear ? (
             <>
