@@ -9,7 +9,7 @@ In the order of the owner's priorities (photo quality, camera reliability, guida
 1. Environment: screen, browser features, service worker.
 2. Camera reliability: start, stop, 10 cycles, return from background, cold launch.
 3. Capture: three methods side by side (`takePhoto`, video frame, native iPhone camera).
-4. Photo quality: five guided scenes with owner ratings.
+4. Photo quality: five guided scenes with owner ratings, and a photo from the Apple Camera app as a reference.
 5. Export: share sheet, and touch and hold.
 6. Exposure: histogram, near-black and near-white pixels, clipped highlights, camera controls.
 7. Object detection on the device, and tap to select.

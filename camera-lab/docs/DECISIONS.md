@@ -2,7 +2,7 @@
 
 ## Place of the code
 
-The app is in the folder `camera-lab` of an existing repository, because no repository existed for it. It has its own `package.json` and shares no code with the other app. The folder can move to its own repository later without changes.
+The app has its own private repository, with the app at the top level. It started as a folder in another repository and was moved with its history. It shares no code with another app.
 
 ## Dependencies
 
@@ -46,6 +46,8 @@ There is no router, no state library, no chart library, no PWA plugin and no CSS
 
 - Method A asks for the maximum size, and also runs with no size, because WebKit can select a small size by default. It fails if the preview stops after the photo.
 - A capture failure stays visible until the same camera, stream and method work again.
+- The quality test has a reference D: a photo that the owner took before in the Apple Camera app and chooses from Photos. It is a reference for the eye, not a method of this app. It does not change the result of a scene, and it is not compared with a live frame.
+- Direction for the product: live guidance and capture inside the app is the preferred experience. Method C (native camera) is an acceptable fallback, not the goal.
 - Method C never guesses a cancel. Its capture time is "Not measured", because it would include the time that the owner needs.
 - At most 6 photos stay in memory. The original file is never changed. A mirrored photo is a second, re-encoded file.
 - "Pass" for a photo quality scene means that the scene is complete and rated, not that the quality is good.
@@ -59,6 +61,18 @@ There is no router, no state library, no chart library, no PWA plugin and no CSS
 - MediaPipe tries to send a log to `odml.pa.googleapis.com`. The CSP blocks it. The app counts CSP events and, separately, calls to other origins, because a browser can omit the event in a worker.
 - `robots.txt` allows crawling on purpose, because a crawler must read the page headers to see `noindex`.
 - The compatibility date is the newest date that the installed Wrangler supports.
+
+## Login in front of the site (Cloudflare Access)
+
+Optional, and off by default. The repository is private, but the site has no secret: it contains only the app and public model files. Access is free, but its setup asks for payment details.
+
+A local copy of the login behaviour (a redirect to another origin without a cookie) was tested in desktop Chromium. This is not proof for iPhone or for the real Cloudflare service. It gave these rules:
+
+- The manifest link has `crossorigin="use-credentials"`, because a browser requests a manifest without cookies by default.
+- The service worker does not touch `/cdn-cgi/`. Access sets its cookie there. Before this rule, the cached page replaced that answer and the login never finished.
+- Cached pages never show a login. `/?signin` always goes to the network, so the button "Sign in again" can open the login. Without a network it shows the cached app.
+- With an ended login, the installed version continues to work. Updates fail with an error, because a service worker file must not come from a redirect.
+- The CSP did not change. The login is a page navigation, not a request from the app.
 
 ## Detection
 

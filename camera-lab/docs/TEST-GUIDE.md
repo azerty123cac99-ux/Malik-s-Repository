@@ -21,7 +21,11 @@ The app never says that a photo is in Photos. Only you can check that.
 9. **8. Orientation sensors**: start the sensors and tap Allow. Do the three positions.
 10. **9. Main workload**: run the 5-minute test. Do not lock the phone and do not leave the app. Feel if the phone becomes hot.
 11. **10. Image orientation**: tap "Start overlay" and point the phone at an object until a box appears. Hold the phone upright, tap "Take a test photo", and answer the questions. Turn the phone to its side and do it again. Then do the same with the front camera.
-12. **4. Photo quality**: do the five scenes when you can. They do not need to be on the same day. Photos disappear when the app closes, so rate each scene immediately.
+12. **4. Photo quality**: do the five scenes when you can. They do not need to be on the same day. Photos disappear when the app closes, so rate each scene immediately. For each scene:
+    - First open the Apple Camera app, use normal photo mode at 1x, and take one photo. Do not edit it. This is the reference D.
+    - Then, from the same position, take A, B and C in Camera Lab.
+    - Tap "Choose D", then "Photo Library", and choose the Apple Camera photo. Rate all four.
+    - D does not change the result of the test. It shows how far A, B and C are from the best photo of your iPhone. Apple Camera photos can look brighter in Photos than here, because Photos can show HDR. Compare them in Camera Lab, not in Photos.
 13. **12. Face and pose** (optional).
 14. **13. Report**: tap "Copy report" and send the text.
 
